@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>EcoGrid Connect</title>
+<link rel="stylesheet" href="css pagina.css">
+</head>
+
+<body>
+
+<h1>EcoGrid Connect</h1>
+
+<!-- INTERFAZ A: PANEL DE OFERTAS -->
+<section>
+  <h2>Panel de Ofertas (Consumidor)</h2>
+  <ul id="listaOfertas"></ul>
+  <button onclick="cargarOfertas()">Cargar Ofertas</button>
+</section>
+
+<!-- INTERFAZ B: PUBLICAR OFERTA -->
+<section>
+  <h2>Publicar Nueva Oferta (Prosumidor)</h2>
+  <input type="number" id="kwh" placeholder="kWh disponibles"><br>
+  <input type="number" id="precio" placeholder="Precio por kWh"><br>
+
+  <label>Horario disponible</label><br>
+  <select id="horaInicio"></select>
+  <select id="horaFin"></select><br>
+
+  <button onclick="publicarOferta()">Publicar</button>
+</section>
+
+<!-- INTERFAZ C: CALIFICACIÓN -->
+<section>
+  <h2>Calificar Transacción</h2>
+  <select id="estrellas">
+    <option value="1">1</option>
+    <option value="2">2</option>
+    <option value="3">3</option>
+    <option value="4">4</option>
+    <option value="5">5</option>
+  </select>
+  <button onclick="calificar()">Enviar Calificación</button>
+</section>
+
+<script>
+/* URL BASE DEL BACKEND (XAMPP) */
+const API = "http://localhost/tarea/backend.php";
+
+
+/* CARGAR OFERTAS */
+function cargarOfertas() {
+  fetch(API + "?action=ofertas")
+    .then(res => res.json())
+    .then(data => {
+      let lista = document.getElementById("listaOfertas");
+      lista.innerHTML = "";
+
+      if (data.length === 0) {
+        lista.innerHTML = "<li>No hay ofertas disponibles</li>";
+        return;
+      }
+
+      data.forEach(o => {
+        lista.innerHTML += `
+          <li>
+            ${o.kwh} kWh - $${o.precio}
+            <button onclick="comprar(${o.id_oferta}, ${o.kwh * o.precio})">Comprar</button>
+            <button onclick="eliminarOferta(${o.id_oferta})">Eliminar</button>
+          </li>`;
+      });
+    })
+    .catch(err => {
+      alert("Error al cargar ofertas");
+      console.error(err);
+    });
+}
+
+/* GENERAR HORARIOS CADA 30 MIN */
+function generarHorarios() {
+  const inicio = document.getElementById("horaInicio");
+  const fin = document.getElementById("horaFin");
+
+  for (let h = 0; h < 24; h++) {
+    for (let m = 0; m < 60; m += 30) {
+      let hora = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+      inicio.innerHTML += `<option value="${hora}">${hora}</option>`;
+      fin.innerHTML += `<option value="${hora}">${hora}</option>`;
+    }
+  }
+}
+
+/* PUBLICAR OFERTA */
+function publicarOferta() {
+  let kwh = document.getElementById("kwh");
+  let precio = document.getElementById("precio");
+  let horaInicio = document.getElementById("horaInicio").value;
+  let horaFin = document.getElementById("horaFin").value;
+
+  if (!kwh.value || !precio.value) {
+    alert("Completa todos los campos");
+    return;
+  }
+
+  let datos = new FormData();
+  datos.append("kwh", kwh.value);
+  datos.append("precio", precio.value);
+  datos.append("horario", horaInicio + " - " + horaFin);
+
+  fetch(API + "?action=publicar", {
+    method: "POST",
+    body: datos
+  })
+  .then(res => res.text())
+  .then(msg => alert(msg))
+  .catch(err => {
+    console.error(err);
+    alert("Error al publicar");
+  });
+}
+
+
+/* ELIMINAR OFERTA */
+function eliminarOferta(id) {
+  fetch(API + "?action=eliminar&id=" + id)
+    .then(() => cargarOfertas());
+}
+
+/* COMPRAR OFERTA */
+function comprar(id, total) {
+  let datos = new FormData();
+  datos.append("id_oferta", id);
+  datos.append("total", total);
+
+  fetch(API + "?action=comprar", {
+    method: "POST",
+    body: datos
+  }).then(() => alert("Compra registrada"));
+}
+
+/* CALIFICAR */
+function calificar() {
+  let datos = new FormData();
+  datos.append("estrellas", document.getElementById("estrellas").value);
+
+  fetch(API + "?action=calificar", {
+    method: "POST",
+    body: datos
+  }).then(() => alert("Calificación guardada"));
+}
+
+/* INICIALIZAR */
+generarHorarios();
+
+
+</script>
+</body>
+</html>
